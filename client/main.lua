@@ -1,13 +1,9 @@
-local QBCore, ESX = nil, nil
 K9 = { active = false, ped = nil, vehicle = nil, targeting = false, currentTask = nil, attackTarget = nil }
 ActiveTargetSystem = nil
 local lastPlayerHealth = 200
 
 CreateThread(function()
     Wait(1000)
-    if GetResourceState('qb-core') == 'started' then QBCore = exports['qb-core']:GetCoreObject()
-    elseif GetResourceState('es_extended') == 'started' then ESX = exports['es_extended']:getSharedObject() end
-
     if Config.TargetSystem == 'autodetect' then
         if GetResourceState('ox_target') == 'started' then ActiveTargetSystem = 'ox'
         elseif GetResourceState('qb-target') == 'started' then ActiveTargetSystem = 'qb'
@@ -19,11 +15,10 @@ CreateThread(function()
     K9Menu.Register()
 
     RegisterCommand('k9menu', function()
-        local playerData
-        if ESX then playerData = ESX.GetPlayerData() elseif QBCore then playerData = QBCore.Functions.GetPlayerData() end
+        local playerData = Framework.GetPlayerData()
         if playerData and playerData.job and string.lower(playerData.job.name) == string.lower(Config.PoliceJobName[Config.Framework]) then
             if K9.active then K9Menu.Open()
-            else lib.notify({title = 'K9 System', description = Config.Locales.no_dog_out, type = 'inform'}) end
+            else Framework.ShowNotification(Config.Locales.no_dog_out) end
         end
     end, false)
     RegisterKeyMapping('k9menu', 'Open K9 Menu', 'keyboard', 'M')
@@ -60,6 +55,8 @@ RegisterNetEvent('ap_k9:client:toggleDog', function(dogBreed)
     end
 end)
 
+-- THREAD  OX-TARGET
+
 RegisterNetEvent('ap_k9:client:BiteTarget', function(data)
     local targetEntity
     if data.target then targetEntity = NetworkGetEntityFromNetworkId(data.target)
@@ -73,30 +70,6 @@ CreateThread(function()
     while true do
         Wait(500)
         if K9.active and DoesEntityExist(K9.ped) then
-            if K9.currentTask ~= 'attack' and K9.currentTask ~= 'attacking_initiated' and K9.currentTask ~= 'in_vehicle' then
-                local playerPed = PlayerPedId()
-                local currentPHealth = GetEntityHealth(playerPed)
-                if currentPHealth < lastPlayerHealth then
-                    local peds = GetGamePool('CPed')
-                    local closestAttacker = nil
-                    local closestDist = 20.0
-                    for i = 1, #peds do
-                        local ped = peds[i]
-                        if ped ~= playerPed and ped ~= K9.ped and DoesEntityExist(ped) and not IsPedDeadOrDying(ped) then
-                            local dist = #(GetEntityCoords(playerPed) - GetEntityCoords(ped))
-                            if dist < closestDist and IsPedInCombat(ped, playerPed) then
-                                closestAttacker = ped; closestDist = dist
-                            end
-                        end
-                    end
-                    if closestAttacker then
-                        lib.notify({title = 'K9', description = Config.Locales.protecting_owner, type = 'warning'})
-                        K9Commands.Bite(closestAttacker)
-                    end
-                end
-                lastPlayerHealth = currentPHealth
-            end
-
             if K9.currentTask == 'attacking_initiated' then
                 Wait(1000)
                 if IsPedInCombat(K9.ped, -1) then K9.currentTask = 'attack'
@@ -106,8 +79,13 @@ CreateThread(function()
                 if (not IsPedInCombat(K9.ped, -1)) or (not DoesEntityExist(target) or IsPedDeadOrDying(target, 1)) then
                      if DoesEntityExist(target) and IsPedDeadOrDying(target, 1) then
                         local targetIsPlayer = IsPedAPlayer(target)
-                        local targetNetId = targetIsPlayer and NetworkGetNetworkIdFromEntity(target) or nil
-                        TriggerServerEvent('ap_k9:server:targetKilled', targetIsPlayer, targetNetId)
+                        if targetIsPlayer then
+                            local targetNetId = NetworkGetNetworkIdFromEntity(target)
+                            TriggerServerEvent('ap_k9:server:targetKilled', true, targetNetId)
+                        else
+                            local npcName = GetLabelText(GetDisplayNameFromVehicle(target)) -- Fallback for ped names
+                            TriggerServerEvent('ap_k9:server:targetKilled', false, npcName)
+                        end
                     end
                     ClearPedTasks(K9.ped); TaskStandStill(K9.ped, 3000)
                     K9.attackTarget = nil; K9.currentTask = 'follow'
@@ -170,7 +148,16 @@ CreateThread(function()
 end)
 
 -- =================================================================
-
+AddEventHandler('onPlayerDamage', function(player, weapon, damage, bone, attacker)
+    if K9.active and DoesEntityExist(K9.ped) and K9.currentTask ~= 'attack' and K9.currentTask ~= 'in_vehicle' then
+        if attacker and DoesEntityExist(attacker) and not IsPedDeadOrDying(attacker) then
+            if attacker ~= PlayerPedId() and attacker ~= K9.ped then
+                lib.notify({title = 'K9', description = Config.Locales.protecting_owner, type = 'warning'})
+                K9Commands.Bite(attacker)
+            end
+        end
+    end
+end)
 -- =================================================================
 AddEventHandler('onResourceStop', function(resourceName)
     if GetCurrentResourceName() ~= resourceName then return end

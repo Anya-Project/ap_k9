@@ -41,6 +41,8 @@ Config.Permissions = {
 Config.Locales = {
     -- General Notifications
     not_a_cop = 'You are not a police officer!',
+    no_permission_rank = 'You do not have the required rank to use the K9.',
+    no_permission_ace = 'You do not have permission to use the K9.',
     must_wait = 'You must wait %s more seconds.',
     no_dog_out = 'Use /k9 to summon your dog.',
     not_in_vehicle = 'You are not inside a vehicle.',

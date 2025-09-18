@@ -78,11 +78,19 @@ function K9Commands.StartTargeting()
     K9.targeting = true
     lib.notify({ title = 'K9', description = Config.Locales.attack_mode_on, type = 'inform'})
     if ActiveTargetSystem == 'ox' then
-        exports.ox_target:addGlobalPed({
-            name = 'ap_k9_attack', icon = 'fas fa-skull-crossbones', label = 'Perintahkan Serang',
-            distance = Config.Gameplay.TargetingDistance,
-            onSelect = function(data) if data.entity then K9Commands.Bite(data.entity) end end,
-            canInteract = function(entity) return entity ~= K9.ped and entity ~= PlayerPedId() end
+        local peds = GetGamePool('CPed')
+        lib.target.addModel(peds, {
+            {
+                name = 'k9_bite_target',
+                label = 'Bite Target',
+                icon = 'fas fa-hand-rock',
+                onSelect = function(data)
+                    TriggerEvent('ap_k9:client:BiteTarget', { entity = data.entity })
+                end,
+                canInteract = function(entity)
+                    return entity ~= K9.ped and entity ~= PlayerPedId()
+                end
+            }
         })
     end
 end
@@ -91,7 +99,10 @@ function K9Commands.StopTargeting()
     if not K9.targeting then return end
     K9.targeting = false
     lib.notify({ title = 'K9', description = Config.Locales.attack_mode_off, type = 'error' })
-    if ActiveTargetSystem == 'ox' then exports.ox_target:removeGlobalPed('ap_k9_attack') end
+    if ActiveTargetSystem == 'ox' then
+        local peds = GetGamePool('CPed')
+        lib.target.removeModel(peds, 'k9_bite_target')
+    end
 end
 
 function K9Commands.ToggleTargeting()

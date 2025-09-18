@@ -14,17 +14,18 @@ if Config.Framework == 'esx' then
 elseif Config.Framework == 'qb' then
     QBCore = exports['qb-core']:GetCoreObject()
     function Framework.GetPlayerJob(source)
-        return QBCore.Functions.GetPlayer(source).PlayerData.job.name
+        local player = QBCore.Functions.GetPlayer(source)
+        return player and player.PlayerData.job.name or nil
     end
 end
 
 function Framework.GetPlayerName(source)
     if Config.Framework == 'esx' then
         local xPlayer = ESX.GetPlayerFromId(source)
-        return xPlayer.getName() 
+        return xPlayer.getName()
     elseif Config.Framework == 'qb' then
         local Player = QBCore.Functions.GetPlayer(source)
-        return Player.PlayerData.charinfo.firstname .. " " .. Player.PlayerData.charinfo.lastname
+        return Player and (Player.PlayerData.charinfo.firstname .. " " .. Player.PlayerData.charinfo.lastname) or nil
     end
     return GetPlayerName(source)
 end
@@ -35,7 +36,7 @@ function Framework.GetPlayerGrade(source)
         return xPlayer and xPlayer.job.grade or nil
     elseif Config.Framework == 'qb' then
         local Player = QBCore.Functions.GetPlayer(source)
-        return Player and Player.PlayerData.job.grade.level or nil
+        return Player and Player.PlayerData.job.grade.level or 0
     end
     return nil
 end

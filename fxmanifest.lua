@@ -8,15 +8,16 @@ lua54 'yes'
 
 shared_script '@ox_lib/init.lua'
 
-shared_scripts {
-    'config.lua',
-    'bridge/server_bridge.lua' 
-}
+shared_script 'config.lua'
 
 client_scripts {
+    'bridge/client_bridge.lua',
     'client/commands.lua',
     'client/menu.lua',
     'client/main.lua'
 }
 
-server_script 'server/main.lua' 
+server_scripts {
+    'bridge/server_bridge.lua',
+    'server/main.lua'
+}
